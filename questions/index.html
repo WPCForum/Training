@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask a Question · Whole Child, Together</title>
+<link rel="stylesheet" href="../assets/wct.css">
+<style>
+  .counter { text-align: right; }
+  .mine li { margin: 6px 0; }
+  .session-title { font-weight: 600; }
+  .back { display: inline-block; margin: 14px 0 0; color: var(--pink); font-weight: 600; }
+</style>
+</head>
+<body>
+<header class="brand">
+  <div class="inner">
+    <img src="../assets/wpcf-logo.png" alt="Worcestershire Parent Carer Forum">
+    <div>
+      <p class="eyebrow">Whole Child, Together</p>
+      <h1>Ask a question</h1>
+    </div>
+  </div>
+</header>
+<main>
+  <a class="back" id="backLink" href="../">← Back to session tools</a>
+
+  <section class="card" aria-label="Accessibility options">
+    <div class="toolbar">
+      <button id="readAloud" type="button">🔊 Read aloud</button>
+      <button id="easyToggle" type="button" aria-pressed="false">Easier-read text</button>
+      <button id="calmToggle" type="button" aria-pressed="false">Calm colours</button>
+    </div>
+  </section>
+
+  <section class="card" id="notReady" hidden>
+    <h2>Questions aren't switched on yet</h2>
+    <p class="note">Please ask the facilitator in person for now.</p>
+  </section>
+
+  <section class="card" id="joinCard" hidden>
+    <h2>Join your session</h2>
+    <form id="joinForm">
+      <label for="codeInput">Session code (the facilitator will show you this)</label>
+      <input id="codeInput" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button class="primary" type="submit" style="width:100%; margin-top:12px;">Join</button>
+    </form>
+    <div id="joinMsg" class="msg err" role="alert" hidden></div>
+  </section>
+
+  <section class="card" id="askCard" hidden>
+    <p class="note">Session: <span class="session-title" id="sessionTitle"></span></p>
+    <form id="askForm">
+      <label for="questionInput">Your question</label>
+      <textarea id="questionInput" rows="4" maxlength="500" aria-describedby="askHelp counter"></textarea>
+      <p class="note counter" id="counter" aria-live="polite">0 of 500 characters</p>
+      <p class="note" id="askHelp">Your question is anonymous. We don't record who sent it. Please don't include the names of children or staff.</p>
+      <button class="primary" id="sendBtn" type="submit" style="width:100%; margin-top:12px;">Send my question</button>
+    </form>
+    <div id="askMsg" class="msg" role="status" aria-live="polite" hidden></div>
+    <p class="note" style="margin-top:14px;"><button type="button" id="changeSession" style="min-height:40px; padding:6px 10px;">Change session</button></p>
+  </section>
+
+  <section class="card" id="mineCard" hidden>
+    <h2>Questions you've sent</h2>
+    <p class="note">Only you can see this list. It's saved on this device, not online.</p>
+    <ul class="mine" id="mineList"></ul>
+  </section>
+</main>
+
+<script src="../assets/config.js"></script>
+<script src="../assets/wct.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var SESSION_KEY = "wct-session-v1";
+  var MINE_KEY = "wct-my-questions-v1";
+  var session = null;
+
+  WCT.setupModes();
+
+  function show(id, on) { $(id).hidden = !on; }
+  function setMsg(id, text, kind) {
+    var el = $(id);
+    el.textContent = text;
+    el.className = "msg " + (kind || "ok");
+    el.hidden = !text;
+  }
+
+  function renderMine() {
+    var all = WCT.store(MINE_KEY) || {};
+    var list = (session && all[session.code]) || [];
+    $("mineList").innerHTML = "";
+    list.forEach(function (q) {
+      var li = document.createElement("li");
+      li.textContent = q;
+      $("mineList").appendChild(li);
+    });
+    show("mineCard", list.length > 0);
+  }
+
+  function rememberMine(text) {
+    var all = WCT.store(MINE_KEY) || {};
+    (all[session.code] = all[session.code] || []).push(text);
+    WCT.store(MINE_KEY, all);
+  }
+
+  function setSession(s) {
+    session = s;
+    WCT.store(SESSION_KEY, s.code);
+    var url = new URL(location.href);
+    url.searchParams.set("s", s.code);
+    history.replaceState(null, "", url);
+    $("backLink").href = "../?s=" + encodeURIComponent(s.code);
+    $("sessionTitle").textContent = s.title;
+    show("joinCard", false);
+    show("askCard", true);
+    $("sendBtn").disabled = !s.is_open;
+    if (!s.is_open) setMsg("askMsg", "This session isn't taking questions at the moment.", "err");
+    else setMsg("askMsg", "");
+    renderMine();
+  }
+
+  async function join(code) {
+    code = (code || "").trim().toUpperCase();
+    if (!code) { setMsg("joinMsg", "Please type the session code.", "err"); return false; }
+    try {
+      var rows = await WCT.rpc("wct_session_info", { p_code: code });
+      if (!rows || !rows.length) {
+        setMsg("joinMsg", "We couldn't find a session with that code. Please check it and try again.", "err");
+        show("joinCard", true); show("askCard", false);
+        return false;
+      }
+      setMsg("joinMsg", "");
+      setSession(rows[0]);
+      return true;
+    } catch (e) {
+      setMsg("joinMsg", e.message, "err");
+      show("joinCard", true);
+      return false;
+    }
+  }
+
+  $("joinForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    join($("codeInput").value);
+  });
+
+  $("changeSession").addEventListener("click", function () {
+    session = null;
+    show("askCard", false); show("mineCard", false); show("joinCard", true);
+    $("codeInput").value = "";
+    $("codeInput").focus();
+  });
+
+  $("questionInput").addEventListener("input", function () {
+    var n = this.value.length;
+    $("counter").textContent = n + " of 500 characters";
+  });
+
+  $("askForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var text = $("questionInput").value.trim();
+    if (text.length < 2) { setMsg("askMsg", "Please type your question first.", "err"); return; }
+    $("sendBtn").disabled = true;
+    $("sendBtn").textContent = "Sending…";
+    try {
+      await WCT.rpc("wct_submit_question", { p_code: session.code, p_body: text });
+      rememberMine(text);
+      $("questionInput").value = "";
+      $("counter").textContent = "0 of 500 characters";
+      setMsg("askMsg", "Sent. Thank you. The facilitator will see it shortly. You can ask another whenever you like.", "ok");
+      renderMine();
+    } catch (err) {
+      setMsg("askMsg", err.message + " Your question is still in the box.", "err");
+    } finally {
+      $("sendBtn").disabled = false;
+      $("sendBtn").textContent = "Send my question";
+    }
+  });
+
+  $("readAloud").addEventListener("click", function () {
+    var t = session
+      ? "Ask a question. Type your question in the box, then tap Send my question. Your question is anonymous. Please don't include the names of children or staff."
+      : "Ask a question. First, type the session code the facilitator shows you, then tap Join.";
+    if (!WCT.speak(t)) alert("Read aloud isn't available in this browser.");
+  });
+
+  // start
+  if (!WCT.configured()) {
+    show("notReady", true);
+    return;
+  }
+  var initial = WCT.param("s") || WCT.store(SESSION_KEY);
+  if (initial) {
+    $("codeInput").value = initial;
+    join(initial);
+  } else {
+    show("joinCard", true);
+  }
+})();
+</script>
+</body>
+</html>

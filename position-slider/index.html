@@ -253,6 +253,10 @@
       state.calm = !!saved.calm;
       if (saved.round === "after") state.round = "after";
     } catch (e) { /* storage unavailable: work in memory only */ }
+    try {
+      var modes = JSON.parse(localStorage.getItem("wct-modes-v1"));
+      if (modes) { state.easy = !!modes.easy; state.calm = !!modes.calm; }
+    } catch (e) { /* ignore */ }
   }
   function save() {
     try {
@@ -260,6 +264,7 @@
         positions: state.positions, text: state.text,
         easy: state.easy, calm: state.calm, round: state.round
       }));
+      localStorage.setItem("wct-modes-v1", JSON.stringify({ easy: state.easy, calm: state.calm }));
     } catch (e) { /* ignore */ }
   }
 

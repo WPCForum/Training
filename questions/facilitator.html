@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Facilitator Questions · Whole Child, Together</title>
+<link rel="stylesheet" href="../assets/wct.css">
+<style>
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .row > div { flex: 1 1 200px; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
+  .q {
+    background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--pink-bright);
+    border-radius: var(--radius); padding: 14px 16px; margin: 10px 0;
+  }
+  .q.answered { border-left-color: var(--after); opacity: 0.8; }
+  .q.hidden-q { border-left-color: var(--muted); opacity: 0.65; }
+  .q p.body { font-size: 1.15em; margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .q .meta { color: var(--muted); font-size: 0.85em; margin-bottom: 8px; }
+  .q .toolbar button { min-height: 40px; padding: 6px 12px; }
+  .badge {
+    display: inline-block; min-width: 1.6em; padding: 0 6px; margin-left: 4px;
+    border-radius: 999px; background: var(--primary); color: #fff; font-size: 0.85em; text-align: center;
+  }
+  .linkbox { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em;
+             overflow-wrap: anywhere; background: #fffdf5; border: 1px dashed var(--line);
+             border-radius: 10px; padding: 10px; margin: 8px 0; }
+  .live { color: var(--after); font-weight: 600; }
+  #spotlight {
+    position: fixed; inset: 0; background: var(--navy); color: #fff; z-index: 10;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    padding: 6vw; text-align: center;
+  }
+  #spotlight p { font-size: clamp(28px, 5vw, 64px); line-height: 1.3; margin: 0 0 40px;
+                 max-width: 1100px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #spotlight .eyebrow { font-size: clamp(16px, 2vw, 24px); margin-bottom: 20px; }
+  #spotlight button { background: transparent; color: #fff; border-color: #fff; }
+</style>
+</head>
+<body>
+<header class="brand">
+  <div class="inner">
+    <img src="../assets/wpcf-logo.png" alt="Worcestershire Parent Carer Forum">
+    <div>
+      <p class="eyebrow">Whole Child, Together · Facilitator</p>
+      <h1>Live questions</h1>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="card" aria-label="Accessibility options">
+    <div class="toolbar">
+      <button id="easyToggle" type="button" aria-pressed="false">Easier-read text</button>
+      <button id="calmToggle" type="button" aria-pressed="false">Calm colours</button>
+    </div>
+  </section>
+
+  <section class="card" id="notReady" hidden>
+    <h2>Not connected yet</h2>
+    <p class="note">Add the Supabase Project URL and public key to <code>assets/config.js</code>. The set-up steps are in the README.</p>
+  </section>
+
+  <section class="card" id="loginCard" hidden>
+    <h2>Sign in</h2>
+    <form id="loginForm">
+      <label for="passInput">Facilitator passphrase</label>
+      <input id="passInput" type="password" autocomplete="current-password">
+      <button class="primary" type="submit" style="width:100%; margin-top:12px;">Sign in</button>
+    </form>
+    <div id="loginMsg" class="msg err" role="alert" hidden></div>
+  </section>
+
+  <div id="app" hidden>
+    <section class="card">
+      <h2>Session</h2>
+      <div class="row">
+        <div>
+          <label for="sessionSelect" style="margin-top:0;">Choose a session</label>
+          <select id="sessionSelect"></select>
+        </div>
+        <button id="openToggle" type="button"></button>
+      </div>
+      <div id="shareBox" hidden>
+        <p class="note">Code for delegates: <strong id="codeShow"></strong>. Or share this link:</p>
+        <div class="linkbox" id="linkShow"></div>
+        <div class="toolbar">
+          <button type="button" id="copyLink">Copy link</button>
+          <button type="button" id="copyQLink">Copy direct question link</button>
+        </div>
+      </div>
+      <details style="margin-top:14px;">
+        <summary>Create a new session</summary>
+        <form id="newForm">
+          <label for="newCode">Code (letters, numbers and dashes, e.g. TREETOPS-JAN)</label>
+          <input id="newCode" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <label for="newTitle">Title delegates will see</label>
+          <input id="newTitle" type="text" autocomplete="off" placeholder="e.g. Treetops, Workshop 1">
+          <button class="primary" type="submit" style="margin-top:12px;">Create session</button>
+        </form>
+      </details>
+      <div id="sessionMsg" class="msg" role="status" hidden></div>
+    </section>
+
+    <section class="card" aria-labelledby="qHeading">
+      <h2 id="qHeading">Questions <span class="note" id="liveNote"></span></h2>
+      <div class="tabs" role="group" aria-label="Show questions">
+        <button type="button" data-filter="new" aria-pressed="true">To answer<span class="badge" id="newCount">0</span></button>
+        <button type="button" data-filter="answered" aria-pressed="false">Answered</button>
+        <button type="button" data-filter="hidden" aria-pressed="false">Hidden</button>
+        <button type="button" data-filter="all" aria-pressed="false">All</button>
+      </div>
+      <div id="qList" aria-live="polite"></div>
+      <p class="note" id="emptyNote">No questions here yet.</p>
+    </section>
+
+    <section class="card">
+      <h2>After the session</h2>
+      <div class="toolbar">
+        <button type="button" id="csvBtn">Download questions</button>
+        <button type="button" id="clearBtn" class="danger">Delete all questions in this session</button>
+        <button type="button" id="signOut">Sign out</button>
+      </div>
+      <p class="note">Questions stay in WPCF's database until you delete them. Download them first if you need them for your notes or the case study.</p>
+    </section>
+  </div>
+</main>
+
+<div id="spotlight" hidden role="dialog" aria-modal="true" aria-label="Question on screen">
+  <p class="eyebrow">A question from the room</p>
+  <p id="spotText"></p>
+  <button type="button" id="spotClose">Close (Esc)</button>
+</div>
+
+<script src="../assets/config.js"></script>
+<script src="../assets/wct.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var PASS_KEY = "wct-facilitator-pass";
+  var CUR_KEY = "wct-facilitator-session";
+  var pass = null, sessions = [], current = null, questions = [], filter = "new";
+  var pollTimer = null, lastFocus = null;
+
+  WCT.setupModes();
+
+  function setMsg(id, text, kind) {
+    var el = $(id);
+    el.textContent = text; el.className = "msg " + (kind || "ok"); el.hidden = !text;
+  }
+  function getPass() { try { return sessionStorage.getItem(PASS_KEY); } catch (e) { return null; } }
+  function savePass(p) { try { p ? sessionStorage.setItem(PASS_KEY, p) : sessionStorage.removeItem(PASS_KEY); } catch (e) {} }
+
+  function baseUrl() { return location.href.replace(/questions\/facilitator\.html.*$/, ""); }
+
+  function ago(iso) {
+    var s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+    if (s < 60) return "just now";
+    var m = Math.round(s / 60);
+    if (m < 60) return m + (m === 1 ? " minute ago" : " minutes ago");
+    var h = Math.round(m / 60);
+    return h + (h === 1 ? " hour ago" : " hours ago");
+  }
+
+  async function signIn(p) {
+    try {
+      sessions = await WCT.rpc("wct_list_sessions", { p_pass: p }) || [];
+      pass = p; savePass(p);
+      $("loginCard").hidden = true; $("app").hidden = false;
+      renderSessions(WCT.store(CUR_KEY));
+      startPolling();
+    } catch (e) {
+      savePass(null);
+      $("loginCard").hidden = false; $("app").hidden = true;
+      setMsg("loginMsg", e.code === "28000" ? "That passphrase wasn't recognised." : e.message, "err");
+    }
+  }
+
+  function renderSessions(pick) {
+    var sel = $("sessionSelect");
+    sel.innerHTML = "";
+    if (!sessions.length) {
+      var o = document.createElement("option");
+      o.textContent = "No sessions yet: create one below";
+      o.value = ""; sel.appendChild(o);
+      current = null;
+    } else {
+      sessions.forEach(function (s) {
+        var o = document.createElement("option");
+        o.value = s.code;
+        o.textContent = s.title + " (" + s.code + ")" + (s.is_open ? "" : " · closed");
+        sel.appendChild(o);
+      });
+      var found = sessions.filter(function (s) { return s.code === pick; })[0];
+      current = found || sessions[0];
+      sel.value = current.code;
+    }
+    renderSessionInfo();
+    questions = []; renderQuestions();
+    if (current) loadQuestions();
+  }
+
+  function renderSessionInfo() {
+    $("shareBox").hidden = !current;
+    $("openToggle").hidden = !current;
+    if (!current) return;
+    WCT.store(CUR_KEY, current.code);
+    $("codeShow").textContent = current.code;
+    $("linkShow").textContent = baseUrl() + "?s=" + encodeURIComponent(current.code);
+    $("openToggle").textContent = current.is_open ? "Stop taking questions" : "Start taking questions";
+    $("openToggle").className = current.is_open ? "" : "primary";
+  }
+
+  async function loadQuestions() {
+    if (!current || !pass) return;
+    try {
+      var code = current.code;
+      var rows = await WCT.rpc("wct_get_questions", { p_pass: pass, p_code: code }) || [];
+      if (!current || current.code !== code) return;
+      questions = rows;
+      renderQuestions();
+      $("liveNote").innerHTML = '<span class="live">● Live</span> · updated ' +
+        new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    } catch (e) {
+      $("liveNote").textContent = "· " + e.message;
+      if (e.code === "28000") { savePass(null); location.reload(); }
+    }
+  }
+
+  function renderQuestions() {
+    var list = $("qList");
+    var newCount = questions.filter(function (q) { return q.status === "new"; }).length;
+    $("newCount").textContent = newCount;
+    document.title = (newCount ? "(" + newCount + ") " : "") + "Facilitator Questions · Whole Child, Together";
+    var shown = questions.filter(function (q) { return filter === "all" || q.status === filter; });
+    if (filter === "new") shown = shown.slice(); // oldest first, so you answer in order
+    else shown = shown.slice().reverse();
+    // keep focus stable: remember which button had focus
+    var active = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
+    list.innerHTML = "";
+    shown.forEach(function (q) {
+      var d = document.createElement("article");
+      d.className = "q" + (q.status === "answered" ? " answered" : q.status === "hidden" ? " hidden-q" : "");
+      var body = document.createElement("p"); body.className = "body"; body.textContent = q.body;
+      var meta = document.createElement("div"); meta.className = "meta";
+      meta.textContent = ago(q.created_at) + (q.status === "new" ? "" : " · " + q.status);
+      var bar = document.createElement("div"); bar.className = "toolbar";
+      function btn(label, action, key) {
+        var b = document.createElement("button");
+        b.type = "button"; b.textContent = label; b.dataset.key = q.id + ":" + key;
+        b.addEventListener("click", action);
+        bar.appendChild(b);
+        return b;
+      }
+      btn("Show on screen", function (e) { spotlight(q.body, e.currentTarget); }, "spot");
+      if (q.status !== "answered") btn("Mark answered", function () { setStatus(q, "answered"); }, "ans");
+      if (q.status !== "hidden") btn("Hide", function () { setStatus(q, "hidden"); }, "hide");
+      if (q.status !== "new") btn("Move back to 'To answer'", function () { setStatus(q, "new"); }, "new");
+      d.appendChild(body); d.appendChild(meta); d.appendChild(bar);
+      list.appendChild(d);
+    });
+    $("emptyNote").hidden = shown.length > 0;
+    if (active) {
+      var again = list.querySelector('[data-key="' + active + '"]');
+      if (again) again.focus();
+    }
+  }
+
+  async function setStatus(q, status) {
+    var prev = q.status;
+    q.status = status; renderQuestions();
+    try { await WCT.rpc("wct_set_status", { p_pass: pass, p_id: q.id, p_status: status }); }
+    catch (e) { q.status = prev; renderQuestions(); alert(e.message); }
+  }
+
+  function spotlight(text, from) {
+    lastFocus = from;
+    $("spotText").textContent = text;
+    $("spotlight").hidden = false;
+    $("spotClose").focus();
+  }
+  function closeSpot() {
+    $("spotlight").hidden = true;
+    if (lastFocus) lastFocus.focus();
+  }
+  $("spotClose").addEventListener("click", closeSpot);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !$("spotlight").hidden) closeSpot();
+  });
+
+  function startPolling() {
+    clearInterval(pollTimer);
+    pollTimer = setInterval(function () { if (!document.hidden) loadQuestions(); }, 5000);
+  }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) loadQuestions(); });
+
+  // events
+  $("loginForm").addEventListener("submit", function (e) {
+    e.preventDefault(); setMsg("loginMsg", ""); signIn($("passInput").value);
+  });
+  $("sessionSelect").addEventListener("change", function () {
+    current = sessions.filter(function (s) { return s.code === this.value; }, this)[0] || null;
+    questions = []; renderSessionInfo(); renderQuestions(); loadQuestions();
+  });
+  $("openToggle").addEventListener("click", async function () {
+    if (!current) return;
+    try {
+      await WCT.rpc("wct_set_session_open", { p_pass: pass, p_code: current.code, p_open: !current.is_open });
+      current.is_open = !current.is_open;
+      renderSessions(current.code);
+      setMsg("sessionMsg", current.is_open ? "Delegates can now send questions." : "Delegates can no longer send questions.", "ok");
+    } catch (e) { setMsg("sessionMsg", e.message, "err"); }
+  });
+  $("newForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var code = $("newCode").value.trim().toUpperCase().replace(/\s+/g, "-");
+    var title = $("newTitle").value.trim();
+    if (!/^[A-Z0-9-]{3,30}$/.test(code)) {
+      setMsg("sessionMsg", "The code needs 3 to 30 letters, numbers or dashes.", "err"); return;
+    }
+    if (!title) { setMsg("sessionMsg", "Please add a title.", "err"); return; }
+    try {
+      await WCT.rpc("wct_create_session", { p_pass: pass, p_code: code, p_title: title });
+      sessions = await WCT.rpc("wct_list_sessions", { p_pass: pass }) || [];
+      renderSessions(code);
+      $("newCode").value = ""; $("newTitle").value = "";
+      setMsg("sessionMsg", "Session " + code + " created and taking questions.", "ok");
+    } catch (err) { setMsg("sessionMsg", err.message, "err"); }
+  });
+  function copy(text, btn) {
+    var done = function () { var t = btn.textContent; btn.textContent = "Copied"; setTimeout(function () { btn.textContent = t; }, 1500); };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () { prompt("Copy this link:", text); });
+    else prompt("Copy this link:", text);
+  }
+  $("copyLink").addEventListener("click", function () { copy($("linkShow").textContent, this); });
+  $("copyQLink").addEventListener("click", function () {
+    copy(baseUrl() + "questions/?s=" + encodeURIComponent(current.code), this);
+  });
+  document.querySelectorAll("[data-filter]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      filter = b.dataset.filter;
+      document.querySelectorAll("[data-filter]").forEach(function (x) {
+        x.setAttribute("aria-pressed", x === b);
+      });
+      renderQuestions();
+    });
+  });
+  $("csvBtn").addEventListener("click", function () {
+    if (!current) return;
+    var rows = [["time", "status", "question"]];
+    questions.forEach(function (q) { rows.push([q.created_at, q.status, q.body]); });
+    var csv = rows.map(function (r) {
+      return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(",");
+    }).join("\n") + "\n";
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" }));
+    a.download = "questions-" + current.code.toLowerCase() + ".csv";
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  });
+  $("clearBtn").addEventListener("click", async function () {
+    if (!current) return;
+    if (!confirm("Delete every question in " + current.code + "? This can't be undone. Download them first if you need them.")) return;
+    try {
+      await WCT.rpc("wct_clear_session", { p_pass: pass, p_code: current.code });
+      questions = []; renderQuestions();
+      setMsg("sessionMsg", "All questions in " + current.code + " deleted.", "ok");
+    } catch (e) { setMsg("sessionMsg", e.message, "err"); }
+  });
+  $("signOut").addEventListener("click", function () {
+    savePass(null); clearInterval(pollTimer); location.reload();
+  });
+
+  // start
+  if (!WCT.configured()) { $("notReady").hidden = false; return; }
+  var saved = getPass();
+  if (saved) signIn(saved); else $("loginCard").hidden = false;
+})();
+</script>
+</body>
+</html>
