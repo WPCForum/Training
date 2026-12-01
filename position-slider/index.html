@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where Do You Stand? · Whole Child, Together</title>
+<style>
+  :root {
+    --bg: #f7f6f2;
+    --card: #ffffff;
+    --ink: #1f2430;
+    --muted: #5b6170;
+    --line: #d9d6cc;
+    --before: #5b4a8b;
+    --after: #1f7a5c;
+    --accent: #2d4a7a;
+    --focus: #f2b705;
+    --radius: 14px;
+  }
+  body.calm {
+    --bg: #eef0ee;
+    --card: #f8f9f8;
+    --ink: #2b2f2c;
+    --muted: #626a64;
+    --line: #d3d8d4;
+    --before: #6f6888;
+    --after: #557a6c;
+    --accent: #4f6170;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 18px;
+    line-height: 1.5;
+  }
+  body.easy {
+    font-family: Verdana, Tahoma, Arial, sans-serif;
+    font-size: 20px;
+    letter-spacing: 0.04em;
+    word-spacing: 0.12em;
+    line-height: 1.75;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 20px 16px 60px; }
+  header { margin-bottom: 16px; }
+  .eyebrow { color: var(--muted); font-size: 0.85em; margin: 0; }
+  h1 { font-size: 1.6em; margin: 4px 0 0; line-height: 1.2; }
+  h2 { font-size: 1.15em; margin: 0 0 8px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin: 14px 0;
+  }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+  button {
+    font: inherit;
+    border-radius: 10px;
+    border: 2px solid var(--accent);
+    background: var(--card);
+    color: var(--accent);
+    padding: 10px 14px;
+    min-height: 48px;
+    cursor: pointer;
+  }
+  button.primary { background: var(--accent); color: #fff; }
+  button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible {
+    outline: 4px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .rounds { display: flex; gap: 8px; margin-bottom: 4px; }
+  .rounds button { flex: 1; }
+  .question { font-size: 1.15em; font-weight: 600; margin: 4px 0 14px; }
+  .ends { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 8px; }
+  .ends div:last-child { text-align: right; }
+  .ends strong { display: block; }
+  .ends span { color: var(--muted); font-size: 0.9em; }
+  input[type=range] {
+    width: 100%;
+    height: 48px;
+    accent-color: var(--accent);
+    margin: 6px 0 12px;
+  }
+  .note { color: var(--muted); font-size: 0.9em; margin: 6px 0 0; }
+  .status {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--after) 12%, var(--card));
+    display: none;
+  }
+  .status.show { display: block; }
+  .count { font-weight: 600; }
+  #results svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; font-size: 0.9em; }
+  .key { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; margin-right: 6px; }
+  .key.before { background: var(--before); border-radius: 50%; }
+  .key.after { background: var(--after); }
+  details summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+  label { display: block; margin-top: 12px; font-weight: 600; }
+  textarea {
+    width: 100%; font: inherit; padding: 10px;
+    border: 1px solid var(--line); border-radius: 10px;
+    background: var(--bg); color: var(--ink);
+  }
+  .danger { border-color: #9b2c2c; color: #9b2c2c; }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: no-preference) {
+    .status.show { animation: fade 0.3s ease; }
+    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">Worcestershire Parent Carer Forum · Whole Child, Together</p>
+    <h1>Where do you stand?</h1>
+  </header>
+
+  <section class="card" aria-label="Accessibility options">
+    <div class="toolbar">
+      <button id="readAloud" type="button">🔊 Read aloud</button>
+      <button id="easyToggle" type="button" aria-pressed="false">Easier-read text</button>
+      <button id="calmToggle" type="button" aria-pressed="false">Calm colours</button>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="roundHeading">
+    <h2 id="roundHeading">Which round is this?</h2>
+    <div class="rounds" role="group" aria-label="Choose round">
+      <button id="roundBefore" type="button" aria-pressed="true">Start of session</button>
+      <button id="roundAfter" type="button" aria-pressed="false">End of session</button>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="questionText">
+    <p id="questionText" class="question"></p>
+    <div class="ends" aria-hidden="true">
+      <div><strong id="leftTitle"></strong><span id="leftDesc"></span></div>
+      <div><strong id="rightTitle"></strong><span id="rightDesc"></span></div>
+    </div>
+    <input id="slider" type="range" min="0" max="100" step="1" value="50"
+           aria-describedby="sliderHelp">
+    <p id="sliderHelp" class="note">There's no right answer. Move the slider to wherever your first instinct sits, then tap the button. Nobody will see where you put it.</p>
+    <button id="addBtn" class="primary" type="button" style="width:100%; margin-top:12px;">Add my position</button>
+    <div id="status" class="status" role="status" aria-live="polite">
+      Thank you. Your position has been added anonymously. Please pass the device on.
+    </div>
+    <p class="note"><span class="count" id="countText">0 positions added</span> to this round.</p>
+  </section>
+
+  <section class="card" aria-labelledby="resultsHeading">
+    <h2 id="resultsHeading">The group's positions</h2>
+    <p class="note">Facilitator: reveal this once everyone has added their position.</p>
+    <div class="toolbar" style="margin-top:10px;">
+      <button id="revealBtn" type="button" aria-expanded="false">Show the group</button>
+      <button id="pngBtn" type="button">Download picture</button>
+      <button id="csvBtn" type="button">Download data</button>
+    </div>
+    <div id="results" hidden>
+      <div id="chart" style="margin-top:14px;"></div>
+      <div class="legend">
+        <span><span class="key before"></span>Start of session (circles)</span>
+        <span><span class="key after"></span>End of session (squares)</span>
+      </div>
+      <p id="summary" class="note" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>Facilitator settings</summary>
+      <label for="setQuestion">Question</label>
+      <textarea id="setQuestion" rows="2"></textarea>
+      <label for="setLeftTitle">Left end: title</label>
+      <textarea id="setLeftTitle" rows="1"></textarea>
+      <label for="setLeftDesc">Left end: description</label>
+      <textarea id="setLeftDesc" rows="2"></textarea>
+      <label for="setRightTitle">Right end: title</label>
+      <textarea id="setRightTitle" rows="1"></textarea>
+      <label for="setRightDesc">Right end: description</label>
+      <textarea id="setRightDesc" rows="2"></textarea>
+      <div class="toolbar" style="margin-top:14px;">
+        <button id="undoBtn" type="button">Remove last position</button>
+        <button id="resetBtn" type="button" class="danger">Clear all positions</button>
+        <button id="defaultsBtn" type="button">Restore default wording</button>
+      </div>
+      <p class="note">Positions are kept on this device only and are never sent anywhere. Nothing records who added which position.</p>
+    </details>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var DEFAULTS = {
+    question: "Thinking about Amara's story, where does your first instinct sit?",
+    leftTitle: "Medical lens",
+    leftDesc: "The difference sits within the child",
+    rightTitle: "Social lens",
+    rightDesc: "The barriers sit in the environment"
+  };
+  var STORE_KEY = "wct-position-slider-v1";
+
+  var state = {
+    round: "before",
+    positions: { before: [], after: [] },
+    text: Object.assign({}, DEFAULTS),
+    easy: false,
+    calm: false,
+    revealed: false
+  };
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return;
+      var saved = JSON.parse(raw);
+      if (saved.positions) state.positions = saved.positions;
+      if (saved.text) state.text = Object.assign({}, DEFAULTS, saved.text);
+      state.easy = !!saved.easy;
+      state.calm = !!saved.calm;
+      if (saved.round === "after") state.round = "after";
+    } catch (e) { /* storage unavailable: work in memory only */ }
+  }
+  function save() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        positions: state.positions, text: state.text,
+        easy: state.easy, calm: state.calm, round: state.round
+      }));
+    } catch (e) { /* ignore */ }
+  }
+
+  function $(id) { return document.getElementById(id); }
+
+  function renderText() {
+    $("questionText").textContent = state.text.question;
+    $("leftTitle").textContent = state.text.leftTitle;
+    $("leftDesc").textContent = state.text.leftDesc;
+    $("rightTitle").textContent = state.text.rightTitle;
+    $("rightDesc").textContent = state.text.rightDesc;
+    $("slider").setAttribute("aria-label", state.text.question +
+      " 0 is " + state.text.leftTitle + ", 100 is " + state.text.rightTitle + ".");
+    ["Question", "LeftTitle", "LeftDesc", "RightTitle", "RightDesc"].forEach(function (k) {
+      var key = k.charAt(0).toLowerCase() + k.slice(1);
+      var el = $("set" + k);
+      if (document.activeElement !== el) el.value = state.text[key];
+    });
+  }
+
+  function renderRound() {
+    $("roundBefore").setAttribute("aria-pressed", state.round === "before");
+    $("roundAfter").setAttribute("aria-pressed", state.round === "after");
+    var n = state.positions[state.round].length;
+    $("countText").textContent = n + (n === 1 ? " position added" : " positions added");
+  }
+
+  function renderModes() {
+    document.body.classList.toggle("easy", state.easy);
+    document.body.classList.toggle("calm", state.calm);
+    $("easyToggle").setAttribute("aria-pressed", state.easy);
+    $("calmToggle").setAttribute("aria-pressed", state.calm);
+    if (state.revealed) renderChart();
+  }
+
+  function mean(arr) {
+    if (!arr.length) return null;
+    return arr.reduce(function (a, b) { return a + b; }, 0) / arr.length;
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+
+  function buildSVG() {
+    var css = getComputedStyle(document.body);
+    var cBefore = css.getPropertyValue("--before").trim();
+    var cAfter = css.getPropertyValue("--after").trim();
+    var cInk = css.getPropertyValue("--ink").trim();
+    var cMuted = css.getPropertyValue("--muted").trim();
+    var cLine = css.getPropertyValue("--line").trim();
+    var cCard = css.getPropertyValue("--card").trim();
+
+    var W = 800, H = 360, x0 = 70, x1 = 730, axisY = 180, r = 9, gap = 3;
+    function xFor(v) { return x0 + (x1 - x0) * v / 100; }
+
+    var parts = [];
+    parts.push('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H +
+      '" role="img" aria-labelledby="chartTitle">');
+    parts.push('<title id="chartTitle">Anonymous positions on the line from ' +
+      esc(state.text.leftTitle) + ' to ' + esc(state.text.rightTitle) + '</title>');
+    parts.push('<rect width="' + W + '" height="' + H + '" fill="' + cCard + '"/>');
+    parts.push('<text x="' + W / 2 + '" y="30" text-anchor="middle" font-size="18" font-weight="600" fill="' +
+      cInk + '" font-family="Arial, sans-serif">' + esc(state.text.question) + '</text>');
+
+    // axis
+    parts.push('<line x1="' + x0 + '" y1="' + axisY + '" x2="' + x1 + '" y2="' + axisY +
+      '" stroke="' + cMuted + '" stroke-width="3" stroke-linecap="round"/>');
+    [0, 25, 50, 75, 100].forEach(function (t) {
+      parts.push('<line x1="' + xFor(t) + '" y1="' + (axisY - 6) + '" x2="' + xFor(t) + '" y2="' +
+        (axisY + 6) + '" stroke="' + cLine + '" stroke-width="2"/>');
+    });
+    parts.push('<text x="' + x0 + '" y="' + (H - 18) + '" font-size="16" font-weight="600" fill="' + cInk +
+      '" font-family="Arial, sans-serif">' + esc(state.text.leftTitle) + '</text>');
+    parts.push('<text x="' + x1 + '" y="' + (H - 18) + '" text-anchor="end" font-size="16" font-weight="600" fill="' +
+      cInk + '" font-family="Arial, sans-serif">' + esc(state.text.rightTitle) + '</text>');
+
+    function stack(values, dir, colour, square) {
+      var bins = {};
+      values.slice().sort(function (a, b) { return a - b; }).forEach(function (v) {
+        var b = Math.round(v / 3);
+        var level = bins[b] || 0;
+        bins[b] = level + 1;
+        var cx = xFor(v);
+        var cy = axisY + dir * (22 + level * (2 * r + gap));
+        if (square) {
+          parts.push('<rect x="' + (cx - r) + '" y="' + (cy - r) + '" width="' + 2 * r + '" height="' + 2 * r +
+            '" rx="2" fill="' + colour + '" fill-opacity="0.85"/>');
+        } else {
+          parts.push('<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + colour +
+            '" fill-opacity="0.85"/>');
+        }
+      });
+    }
+    stack(state.positions.before, -1, cBefore, false);
+    stack(state.positions.after, 1, cAfter, true);
+
+    var mb = mean(state.positions.before), ma = mean(state.positions.after);
+    function marker(m, colour, label, above) {
+      var x = xFor(m);
+      parts.push('<polygon points="' + x + ',' + (axisY - 9) + ' ' + (x + 9) + ',' + axisY + ' ' + x + ',' +
+        (axisY + 9) + ' ' + (x - 9) + ',' + axisY + '" fill="' + cCard + '" stroke="' + colour +
+        '" stroke-width="3"/>');
+      parts.push('<text x="' + x + '" y="' + (above ? 58 : H - 44) + '" text-anchor="middle" font-size="14" fill="' +
+        colour + '" font-family="Arial, sans-serif">' + label + '</text>');
+    }
+    if (mb !== null && ma !== null && Math.abs(ma - mb) > 1) {
+      var xa = xFor(mb), xb = xFor(ma), dirn = xb > xa ? 1 : -1;
+      parts.push('<line x1="' + (xa + dirn * 12) + '" y1="' + axisY + '" x2="' + (xb - dirn * 16) + '" y2="' +
+        axisY + '" stroke="' + cInk + '" stroke-width="3"/>');
+      parts.push('<polygon points="' + (xb - dirn * 12) + ',' + axisY + ' ' + (xb - dirn * 22) + ',' +
+        (axisY - 7) + ' ' + (xb - dirn * 22) + ',' + (axisY + 7) + '" fill="' + cInk + '"/>');
+    }
+    if (mb !== null) marker(mb, cBefore, "Start average", true);
+    if (ma !== null) marker(ma, cAfter, "End average", false);
+
+    parts.push('</svg>');
+    return parts.join("");
+  }
+
+  function renderChart() {
+    $("chart").innerHTML = buildSVG();
+    var nb = state.positions.before.length, na = state.positions.after.length;
+    var mb = mean(state.positions.before), ma = mean(state.positions.after);
+    var s = "Start of session: " + nb + (nb === 1 ? " position" : " positions") +
+      (mb !== null ? ", average " + Math.round(mb) + " out of 100" : "") + ". ";
+    s += "End of session: " + na + (na === 1 ? " position" : " positions") +
+      (ma !== null ? ", average " + Math.round(ma) + " out of 100" : "") + ".";
+    if (mb !== null && ma !== null) {
+      var d = Math.round(ma - mb);
+      if (d > 0) s += " The group moved " + d + " points towards " + state.text.rightTitle + ".";
+      else if (d < 0) s += " The group moved " + (-d) + " points towards " + state.text.leftTitle + ".";
+      else s += " The group average did not move.";
+    }
+    s += " (0 = " + state.text.leftTitle + ", 100 = " + state.text.rightTitle + ".)";
+    $("summary").textContent = s;
+  }
+
+  function stamp() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? "0" : "") + n; }
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+  }
+
+  function download(blob, name) {
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  // events
+  $("roundBefore").addEventListener("click", function () {
+    state.round = "before"; save(); renderRound();
+  });
+  $("roundAfter").addEventListener("click", function () {
+    state.round = "after"; save(); renderRound();
+  });
+
+  var statusTimer;
+  $("addBtn").addEventListener("click", function () {
+    var v = parseInt($("slider").value, 10);
+    state.positions[state.round].push(v);
+    save();
+    $("slider").value = 50;
+    $("status").classList.add("show");
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(function () { $("status").classList.remove("show"); }, 5000);
+    renderRound();
+    if (state.revealed) renderChart();
+  });
+
+  $("revealBtn").addEventListener("click", function () {
+    state.revealed = !state.revealed;
+    $("results").hidden = !state.revealed;
+    $("revealBtn").textContent = state.revealed ? "Hide the group" : "Show the group";
+    $("revealBtn").setAttribute("aria-expanded", state.revealed);
+    if (state.revealed) renderChart();
+  });
+
+  $("pngBtn").addEventListener("click", function () {
+    var svg = buildSVG();
+    var img = new Image();
+    var url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    img.onload = function () {
+      var c = document.createElement("canvas");
+      c.width = 1600; c.height = 720;
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(function (b) { download(b, "where-do-you-stand-" + stamp() + ".png"); }, "image/png");
+    };
+    img.src = url;
+  });
+
+  $("csvBtn").addEventListener("click", function () {
+    var rows = ["round,position_0_to_100"];
+    state.positions.before.forEach(function (v) { rows.push("start," + v); });
+    state.positions.after.forEach(function (v) { rows.push("end," + v); });
+    download(new Blob([rows.join("\n") + "\n"], { type: "text/csv" }),
+      "where-do-you-stand-" + stamp() + ".csv");
+  });
+
+  $("readAloud").addEventListener("click", function () {
+    if (!("speechSynthesis" in window)) {
+      alert("Read aloud isn't available in this browser.");
+      return;
+    }
+    speechSynthesis.cancel();
+    var t = state.text;
+    var u = new SpeechSynthesisUtterance(
+      t.question + ". At one end: " + t.leftTitle + ". " + t.leftDesc + ". At the other end: " +
+      t.rightTitle + ". " + t.rightDesc + ". There's no right answer. Move the slider to wherever your " +
+      "first instinct sits, then tap Add my position.");
+    u.lang = "en-GB";
+    u.rate = 0.95;
+    speechSynthesis.speak(u);
+  });
+
+  $("easyToggle").addEventListener("click", function () {
+    state.easy = !state.easy; save(); renderModes();
+  });
+  $("calmToggle").addEventListener("click", function () {
+    state.calm = !state.calm; save(); renderModes();
+  });
+
+  ["Question", "LeftTitle", "LeftDesc", "RightTitle", "RightDesc"].forEach(function (k) {
+    var key = k.charAt(0).toLowerCase() + k.slice(1);
+    $("set" + k).addEventListener("input", function (e) {
+      state.text[key] = e.target.value; save(); renderText();
+      if (state.revealed) renderChart();
+    });
+  });
+
+  $("undoBtn").addEventListener("click", function () {
+    if (!state.positions[state.round].length) return;
+    if (!confirm("Remove the last position added to this round?")) return;
+    state.positions[state.round].pop(); save(); renderRound();
+    if (state.revealed) renderChart();
+  });
+  $("resetBtn").addEventListener("click", function () {
+    if (!confirm("Clear all positions from both rounds? Download the picture and data first if you need them.")) return;
+    state.positions = { before: [], after: [] }; save(); renderRound();
+    if (state.revealed) renderChart();
+  });
+  $("defaultsBtn").addEventListener("click", function () {
+    state.text = Object.assign({}, DEFAULTS); save(); renderText();
+    if (state.revealed) renderChart();
+  });
+
+  load();
+  renderText();
+  renderRound();
+  renderModes();
+})();
+</script>
+</body>
+</html>
