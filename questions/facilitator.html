@@ -27,6 +27,26 @@
              overflow-wrap: anywhere; background: #fffdf5; border: 1px dashed var(--line);
              border-radius: 10px; padding: 10px; margin: 8px 0; }
   .live { color: var(--after); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .col h3 { font-size: 1em; margin: 0 0 8px; color: var(--primary); }
+  .ans { background: #fffdf5; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+  body.calm .ans { background: var(--card); }
+  .ans strong { display: block; font-size: 0.85em; color: var(--muted); }
+  .ans p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ans p.empty { color: var(--muted); font-style: italic; }
+  #spotGrid {
+    position: fixed; inset: 0; background: var(--navy); color: #fff; z-index: 10;
+    overflow: auto; padding: 4vw;
+  }
+  #spotGrid h2 { color: var(--green); font-size: clamp(20px, 2.4vw, 32px); margin: 0 0 20px; text-align: center; }
+  #spotGrid .grid { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+  #spotGrid h3 { color: #fff; font-size: clamp(20px, 2.2vw, 30px); margin: 0 0 12px;
+                 border-bottom: 4px solid var(--pink-bright); padding-bottom: 8px; }
+  #spotGrid .ans { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2); color: #fff; }
+  #spotGrid .ans strong { color: var(--green); font-size: clamp(14px, 1.4vw, 18px); }
+  #spotGrid .ans p { font-size: clamp(18px, 1.9vw, 26px); }
+  #spotGrid .close { text-align: center; margin-top: 24px; }
+  #spotGrid button { background: transparent; color: #fff; border-color: #fff; }
   #spotlight {
     position: fixed; inset: 0; background: var(--navy); color: #fff; z-index: 10;
     display: flex; flex-direction: column; justify-content: center; align-items: center;
@@ -114,6 +134,37 @@
       <p class="note" id="emptyNote">No questions here yet.</p>
     </section>
 
+    <section class="card" aria-labelledby="actHeading">
+      <h2 id="actHeading">Group activities</h2>
+      <p class="note">One person per table types up their group's answers. You see every table side by side.</p>
+      <div class="row" id="actRow" hidden>
+        <div>
+          <label for="actSelect" style="margin-top:0;">Choose an activity</label>
+          <select id="actSelect"></select>
+        </div>
+        <button id="actOpenToggle" type="button"></button>
+      </div>
+      <div class="toolbar" id="actTools" style="margin-top:10px;" hidden>
+        <button type="button" id="actSpot" class="primary">Show answers on screen</button>
+        <button type="button" id="actCopy">Copy link for table scribes</button>
+        <button type="button" id="actCsv">Download answers</button>
+        <button type="button" id="actDelete" class="danger">Delete activity</button>
+      </div>
+      <div id="actAnswers" style="margin-top:12px;" aria-live="polite"></div>
+      <details style="margin-top:14px;">
+        <summary>Create a new activity</summary>
+        <form id="actForm">
+          <label for="actTitle">Title tables will see</label>
+          <input id="actTitle" type="text" autocomplete="off" value="Leo through the two lenses">
+          <label for="actPrompts">Questions for each table (one per line, up to 6)</label>
+          <textarea id="actPrompts" rows="4">Medical lens: what might be happening for Leo, and what would you suggest?
+Social lens: what barriers might be around Leo, and what would you suggest?</textarea>
+          <button class="primary" type="submit" style="margin-top:12px;">Create activity</button>
+        </form>
+      </details>
+      <div id="actMsg" class="msg" role="status" hidden></div>
+    </section>
+
     <section class="card">
       <h2>After the session</h2>
       <div class="toolbar">
@@ -130,6 +181,12 @@
   <p class="eyebrow">A question from the room</p>
   <p id="spotText"></p>
   <button type="button" id="spotClose">Close (Esc)</button>
+</div>
+
+<div id="spotGrid" hidden role="dialog" aria-modal="true" aria-labelledby="spotGridTitle">
+  <h2 id="spotGridTitle"></h2>
+  <div class="grid" id="spotGridBody"></div>
+  <p class="close"><button type="button" id="spotGridClose">Close (Esc)</button></p>
 </div>
 
 <script src="../assets/config.js"></script>
@@ -199,6 +256,7 @@
     renderSessionInfo();
     questions = []; renderQuestions();
     if (current) loadQuestions();
+    curAct = null; loadActivities();
   }
 
   function renderSessionInfo() {
@@ -291,9 +349,151 @@
 
   function startPolling() {
     clearInterval(pollTimer);
-    pollTimer = setInterval(function () { if (!document.hidden) loadQuestions(); }, 5000);
+    pollTimer = setInterval(function () { if (!document.hidden) { loadQuestions(); loadGroupAnswers(); } }, 5000);
   }
   document.addEventListener("visibilitychange", function () { if (!document.hidden) loadQuestions(); });
+
+  // ---- group activities ----
+  var activities = [], curAct = null, groupAnswers = [];
+
+  async function loadActivities(pick) {
+    if (!current) { activities = []; renderActivities(); return; }
+    try {
+      activities = await WCT.rpc("wct_list_activities", { p_pass: pass, p_code: current.code }) || [];
+      curAct = activities.filter(function (a) { return a.id === (pick || (curAct && curAct.id)); })[0] ||
+               activities[activities.length - 1] || null;
+      renderActivities();
+      loadGroupAnswers();
+    } catch (e) { setMsg("actMsg", e.message, "err"); }
+  }
+
+  function renderActivities() {
+    $("actRow").hidden = !activities.length;
+    $("actTools").hidden = !curAct;
+    var sel = $("actSelect"); sel.innerHTML = "";
+    activities.forEach(function (a) {
+      var o = document.createElement("option");
+      o.value = a.id; o.textContent = a.title + (a.is_open ? "" : " · closed");
+      sel.appendChild(o);
+    });
+    if (curAct) {
+      sel.value = curAct.id;
+      $("actOpenToggle").textContent = curAct.is_open ? "Stop taking answers" : "Start taking answers";
+      $("actOpenToggle").className = curAct.is_open ? "" : "primary";
+    } else { groupAnswers = []; }
+    renderGroupAnswers();
+  }
+
+  async function loadGroupAnswers() {
+    if (!curAct || !pass) return;
+    try {
+      var id = curAct.id;
+      var rows = await WCT.rpc("wct_get_group_answers", { p_pass: pass, p_id: id }) || [];
+      if (!curAct || curAct.id !== id) return;
+      groupAnswers = rows.sort(function (a, b) {
+        return a.group_label.localeCompare(b.group_label, "en", { numeric: true });
+      });
+      renderGroupAnswers();
+      if (!$("spotGrid").hidden) renderSpotGrid();
+    } catch (e) { /* shown by questions poll */ }
+  }
+
+  function buildColumns(container, big) {
+    container.innerHTML = "";
+    if (!curAct) return;
+    curAct.prompts.forEach(function (p, i) {
+      var col = document.createElement("div"); col.className = "col";
+      var h = document.createElement("h3"); h.textContent = p; col.appendChild(h);
+      groupAnswers.forEach(function (g) {
+        var box = document.createElement("div"); box.className = "ans";
+        var who = document.createElement("strong"); who.textContent = g.group_label;
+        var txt = document.createElement("p");
+        var v = (g.answers[i] || "").trim();
+        txt.textContent = v || "No answer yet";
+        if (!v) txt.className = "empty";
+        box.appendChild(who); box.appendChild(txt); col.appendChild(box);
+      });
+      container.appendChild(col);
+    });
+  }
+
+  function renderGroupAnswers() {
+    var box = $("actAnswers");
+    if (!curAct) { box.innerHTML = activities.length ? "" : '<p class="note">No activities yet. Create one below.</p>'; return; }
+    var n = groupAnswers.length;
+    box.innerHTML = '<p class="note">' + n + (n === 1 ? " table has" : " tables have") + " answered.</p>";
+    var grid = document.createElement("div"); grid.className = "grid";
+    buildColumns(grid, false);
+    box.appendChild(grid);
+  }
+
+  function renderSpotGrid() {
+    $("spotGridTitle").textContent = curAct.title;
+    buildColumns($("spotGridBody"), true);
+  }
+
+  $("actSelect").addEventListener("change", function () {
+    var v = this.value;
+    curAct = activities.filter(function (a) { return a.id === v; })[0] || null;
+    groupAnswers = []; renderActivities(); loadGroupAnswers();
+  });
+  $("actOpenToggle").addEventListener("click", async function () {
+    if (!curAct) return;
+    try {
+      await WCT.rpc("wct_set_activity_open", { p_pass: pass, p_id: curAct.id, p_open: !curAct.is_open });
+      loadActivities(curAct.id);
+      setMsg("actMsg", curAct.is_open ? "Tables can no longer send answers." : "Tables can now send answers.", "ok");
+    } catch (e) { setMsg("actMsg", e.message, "err"); }
+  });
+  $("actForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    if (!current) { setMsg("actMsg", "Create or choose a session first.", "err"); return; }
+    var title = $("actTitle").value.trim();
+    var prompts = $("actPrompts").value.split("\n").map(function (x) { return x.trim(); })
+      .filter(function (x) { return x; });
+    if (!title) { setMsg("actMsg", "Please add a title.", "err"); return; }
+    if (prompts.length < 1 || prompts.length > 6) { setMsg("actMsg", "Please add between 1 and 6 questions, one per line.", "err"); return; }
+    try {
+      var id = await WCT.rpc("wct_create_activity", { p_pass: pass, p_code: current.code, p_title: title, p_prompts: prompts });
+      loadActivities(id);
+      setMsg("actMsg", "Activity created and taking answers.", "ok");
+    } catch (err) { setMsg("actMsg", err.message, "err"); }
+  });
+  $("actSpot").addEventListener("click", function (e) {
+    if (!curAct) return;
+    lastFocus = e.currentTarget;
+    renderSpotGrid(); $("spotGrid").hidden = false; $("spotGridClose").focus();
+  });
+  function closeSpotGrid() { $("spotGrid").hidden = true; if (lastFocus) lastFocus.focus(); }
+  $("spotGridClose").addEventListener("click", closeSpotGrid);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !$("spotGrid").hidden) closeSpotGrid();
+  });
+  $("actCopy").addEventListener("click", function () {
+    copy(baseUrl() + "group-answers/?s=" + encodeURIComponent(current.code), this);
+  });
+  $("actCsv").addEventListener("click", function () {
+    if (!curAct) return;
+    var rows = [["table"].concat(curAct.prompts)];
+    groupAnswers.forEach(function (g) { rows.push([g.group_label].concat(curAct.prompts.map(function (_, i) { return g.answers[i] || ""; }))); });
+    var csv = rows.map(function (r) {
+      return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(",");
+    }).join("\n") + "\n";
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" }));
+    a.download = "group-answers-" + current.code.toLowerCase() + ".csv";
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  });
+  $("actDelete").addEventListener("click", async function () {
+    if (!curAct) return;
+    if (!confirm("Delete \"" + curAct.title + "\" and all its answers? Download them first if you need them.")) return;
+    try {
+      await WCT.rpc("wct_delete_activity", { p_pass: pass, p_id: curAct.id });
+      curAct = null; loadActivities();
+      setMsg("actMsg", "Activity deleted.", "ok");
+    } catch (e) { setMsg("actMsg", e.message, "err"); }
+  });
 
   // events
   $("loginForm").addEventListener("submit", function (e) {
@@ -302,6 +502,7 @@
   $("sessionSelect").addEventListener("change", function () {
     current = sessions.filter(function (s) { return s.code === this.value; }, this)[0] || null;
     questions = []; renderSessionInfo(); renderQuestions(); loadQuestions();
+    curAct = null; loadActivities();
   });
   $("openToggle").addEventListener("click", async function () {
     if (!current) return;

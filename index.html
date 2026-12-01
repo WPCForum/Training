@@ -39,6 +39,10 @@
     <strong><span class="icon" aria-hidden="true">💬</span>Ask a question</strong>
     Send the facilitator a question at any point. It's anonymous.
   </a>
+  <a class="tool" id="groupLink" href="group-answers/">
+    <strong><span class="icon" aria-hidden="true">👥</span>Group answers</strong>
+    For one person per table: type up what your group agrees.
+  </a>
   <a class="tool" href="position-slider/">
     <strong><span class="icon" aria-hidden="true">↔️</span>Where do you stand?</strong>
     Add your position on the line when the facilitator asks. (Usually done on one shared device.)
@@ -50,7 +54,10 @@
 <script>
   WCT.setupModes();
   var s = WCT.param("s");
-  if (s) document.getElementById("askLink").href = "questions/?s=" + encodeURIComponent(s);
+  if (s) {
+    document.getElementById("askLink").href = "questions/?s=" + encodeURIComponent(s);
+    document.getElementById("groupLink").href = "group-answers/?s=" + encodeURIComponent(s);
+  }
 </script>
 </body>
 </html>

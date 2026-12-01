@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Group Answers · Whole Child, Together</title>
+<link rel="stylesheet" href="../assets/wct.css">
+<style>
+  .back { display: inline-block; margin: 14px 0 0; color: var(--pink); font-weight: 600; }
+  .tables { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+  .tables button { padding: 8px 4px; }
+  .acts button { width: 100%; justify-content: flex-start; text-align: left; margin-top: 8px; }
+  .prompt-label { margin-top: 18px; }
+  .counter { text-align: right; font-size: 0.8em; }
+</style>
+</head>
+<body>
+<header class="brand">
+  <div class="inner">
+    <img src="../assets/wpcf-logo.png" alt="Worcestershire Parent Carer Forum">
+    <div>
+      <p class="eyebrow">Whole Child, Together</p>
+      <h1>Group answers</h1>
+    </div>
+  </div>
+</header>
+<main>
+  <a class="back" id="backLink" href="../">← Back to session tools</a>
+
+  <section class="card" aria-label="Accessibility options">
+    <div class="toolbar">
+      <button id="readAloud" type="button">🔊 Read aloud</button>
+      <button id="easyToggle" type="button" aria-pressed="false">Easier-read text</button>
+      <button id="calmToggle" type="button" aria-pressed="false">Calm colours</button>
+    </div>
+  </section>
+
+  <section class="card" id="notReady" hidden>
+    <h2>Group answers aren't switched on yet</h2>
+    <p class="note">Please use the paper sheet on your table for now.</p>
+  </section>
+
+  <section class="card" id="joinCard" hidden>
+    <h2>Join your session</h2>
+    <form id="joinForm">
+      <label for="codeInput">Session code (the facilitator will show you this)</label>
+      <input id="codeInput" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button class="primary" type="submit" style="width:100%; margin-top:12px;">Join</button>
+    </form>
+    <div id="joinMsg" class="msg err" role="alert" hidden></div>
+  </section>
+
+  <section class="card" id="pickCard" hidden>
+    <h2>Which activity?</h2>
+    <p class="note">Only one person per table needs to do this. Talk it through as a group, then type up what you agree.</p>
+    <div class="acts" id="actList"></div>
+    <p class="note" id="noActs" hidden>There's nothing to answer yet. The facilitator will tell you when to start.</p>
+    <button type="button" id="refreshActs" style="margin-top:12px;">Check again</button>
+  </section>
+
+  <section class="card" id="answerCard" hidden>
+    <h2 id="actTitle"></h2>
+    <fieldset style="border:0; padding:0; margin:0;">
+      <legend style="font-weight:600;">Your table</legend>
+      <div class="tables" id="tableButtons" role="group" aria-label="Choose your table"></div>
+    </fieldset>
+    <form id="answerForm" hidden>
+      <div id="promptFields"></div>
+      <p class="note">Please describe behaviours and situations rather than diagnoses, and don't include anyone's real name.</p>
+      <button class="primary" id="sendBtn" type="submit" style="width:100%; margin-top:12px;">Send our answers</button>
+    </form>
+    <div id="answerMsg" class="msg" role="status" aria-live="polite" hidden></div>
+    <button type="button" id="backToActs" style="margin-top:14px;">Choose a different activity</button>
+  </section>
+</main>
+
+<script src="../assets/config.js"></script>
+<script src="../assets/wct.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var SESSION_KEY = "wct-session-v1";
+  var DRAFT_KEY = "wct-group-drafts-v1";
+  var TABLE_KEY = "wct-group-table-v1";
+  var TABLES = 8;
+  var code = null, activity = null, table = null;
+
+  WCT.setupModes();
+
+  function show(id, on) { $(id).hidden = !on; }
+  function setMsg(id, text, kind) {
+    var el = $(id); el.textContent = text; el.className = "msg " + (kind || "ok"); el.hidden = !text;
+  }
+  function draftKey() { return activity.id + "|" + table; }
+  function drafts() { return WCT.store(DRAFT_KEY) || {}; }
+
+  async function join(c) {
+    c = (c || "").trim().toUpperCase();
+    if (!c) { setMsg("joinMsg", "Please type the session code.", "err"); return; }
+    try {
+      var rows = await WCT.rpc("wct_session_info", { p_code: c });
+      if (!rows || !rows.length) {
+        setMsg("joinMsg", "We couldn't find a session with that code. Please check it and try again.", "err");
+        show("joinCard", true); return;
+      }
+      code = rows[0].code;
+      WCT.store(SESSION_KEY, code);
+      var url = new URL(location.href); url.searchParams.set("s", code);
+      history.replaceState(null, "", url);
+      $("backLink").href = "../?s=" + encodeURIComponent(code);
+      setMsg("joinMsg", ""); show("joinCard", false);
+      loadActivities();
+    } catch (e) { setMsg("joinMsg", e.message, "err"); show("joinCard", true); }
+  }
+
+  async function loadActivities() {
+    show("pickCard", true); show("answerCard", false);
+    var list = $("actList"); list.innerHTML = "";
+    try {
+      var acts = await WCT.rpc("wct_open_activities", { p_code: code }) || [];
+      show("noActs", acts.length === 0);
+      acts.forEach(function (a) {
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "primary"; b.textContent = a.title;
+        b.addEventListener("click", function () { openActivity(a); });
+        list.appendChild(b);
+      });
+      if (acts.length === 1) openActivity(acts[0]);
+    } catch (e) { show("noActs", true); $("noActs").textContent = e.message; }
+  }
+
+  function openActivity(a) {
+    activity = a;
+    show("pickCard", false); show("answerCard", true);
+    $("actTitle").textContent = a.title;
+    setMsg("answerMsg", "");
+    var tb = $("tableButtons"); tb.innerHTML = "";
+    for (var i = 1; i <= TABLES; i++) {
+      (function (n) {
+        var b = document.createElement("button");
+        b.type = "button"; b.textContent = n; b.setAttribute("aria-label", "Table " + n);
+        b.setAttribute("aria-pressed", "false");
+        b.addEventListener("click", function () { chooseTable("Table " + n); });
+        tb.appendChild(b);
+      })(i);
+    }
+    var saved = WCT.store(TABLE_KEY);
+    if (saved) chooseTable(saved); else show("answerForm", false);
+  }
+
+  function chooseTable(t) {
+    table = t;
+    WCT.store(TABLE_KEY, t);
+    Array.prototype.forEach.call($("tableButtons").children, function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("aria-label") === t);
+    });
+    var d = drafts()[draftKey()] || [];
+    var box = $("promptFields"); box.innerHTML = "";
+    activity.prompts.forEach(function (p, i) {
+      var id = "ans" + i;
+      var l = document.createElement("label"); l.htmlFor = id; l.className = "prompt-label"; l.textContent = p;
+      var ta = document.createElement("textarea"); ta.id = id; ta.rows = 4; ta.maxLength = 1000;
+      ta.value = d[i] || "";
+      var c = document.createElement("p"); c.className = "note counter"; c.id = id + "c";
+      c.textContent = ta.value.length + " of 1000";
+      ta.setAttribute("aria-describedby", c.id);
+      ta.addEventListener("input", function () {
+        c.textContent = ta.value.length + " of 1000";
+        saveDraft();
+      });
+      box.appendChild(l); box.appendChild(ta); box.appendChild(c);
+    });
+    show("answerForm", true);
+    $("sendBtn").textContent = (drafts()[draftKey() + "|sent"]) ? "Update our answers" : "Send our answers";
+  }
+
+  function currentAnswers() {
+    return activity.prompts.map(function (_, i) { return $("ans" + i).value.trim(); });
+  }
+  function saveDraft() {
+    var all = drafts(); all[draftKey()] = currentAnswers(); WCT.store(DRAFT_KEY, all);
+  }
+
+  $("answerForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var answers = currentAnswers();
+    $("sendBtn").disabled = true;
+    try {
+      await WCT.rpc("wct_submit_group_answer", { p_activity: activity.id, p_group: table, p_answers: answers });
+      var all = drafts(); all[draftKey()] = answers; all[draftKey() + "|sent"] = true; WCT.store(DRAFT_KEY, all);
+      $("sendBtn").textContent = "Update our answers";
+      setMsg("answerMsg", "Sent for " + table + ". You can keep editing and tap Update our answers if your group adds more.", "ok");
+    } catch (err) {
+      setMsg("answerMsg", err.message + " Your answers are still here.", "err");
+    } finally { $("sendBtn").disabled = false; }
+  });
+
+  $("joinForm").addEventListener("submit", function (e) { e.preventDefault(); join($("codeInput").value); });
+  $("refreshActs").addEventListener("click", loadActivities);
+  $("backToActs").addEventListener("click", loadActivities);
+  $("readAloud").addEventListener("click", function () {
+    var t = activity
+      ? activity.title + ". Choose your table number, then type what your group agrees for each question: " +
+        activity.prompts.join(". ") + ". Then tap Send our answers."
+      : "Group answers. One person per table types up what the group agrees.";
+    if (!WCT.speak(t)) alert("Read aloud isn't available in this browser.");
+  });
+
+  if (!WCT.configured()) { show("notReady", true); return; }
+  var initial = WCT.param("s") || WCT.store(SESSION_KEY);
+  if (initial) { $("codeInput").value = initial; join(initial); } else show("joinCard", true);
+})();
+</script>
+</body>
+</html>

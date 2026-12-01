@@ -20,6 +20,14 @@ Delegates send anonymous questions from their own phones, and they appear live o
   - mark questions answered, hide them, or show one full-screen on the projector
   - download the questions as a spreadsheet, then delete them
 
+### Group answers (`group-answers/`)
+
+One person per table types up what their group agrees, for example when looking at Leo through the medical and social lenses.
+
+- **Facilitator:** under *Group activities* on the facilitator page, create an activity with a title and up to 6 questions, one per line. The Leo lens questions are filled in as a starting point. Answers from each table appear side by side, one column per question. **Show answers on screen** puts them on the projector, so the room can compare the lenses.
+- **Table scribes** open the delegate app, tap *Group answers*, choose their table number and type in the group's answers. They can keep editing and tap *Update our answers*. Drafts are saved on their phone as they type.
+- Stop taking answers when the activity is over, download them, then delete the activity.
+
 **Privacy:** questions are stored with no names, emails, IP addresses or device details. Delegates are asked not to name children or staff. Only someone with the passphrase can read questions. Questions stay in the database until the facilitator deletes them.
 
 #### One-off set-up (about 10 minutes)
